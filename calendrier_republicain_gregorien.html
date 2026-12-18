@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendriers républicain et grégorien — années I à XIV</title>
+<style>
+  :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px; color: #111; background: #fff; }
+  header { max-width: 1500px; margin: 0 auto 22px; }
+  h1 { margin: 0 0 8px; font-size: 1.65rem; font-weight: 650; }
+  .intro { margin: 0; color: #444; line-height: 1.45; }
+  .legend { margin-top: 12px; font-size: .9rem; }
+  .legend-swatch { display:inline-block; width:18px; height:18px; vertical-align:middle; background:#111; border:1px solid #111; margin-right:6px; }
+  #years { max-width: 1500px; margin: 0 auto; }
+  .year-section { margin: 0 0 34px; padding-top: 15px; border-top: 2px solid #111; }
+  .year-title { margin: 0 0 14px; font-size: 1rem; font-weight: 700; }\n.year-nav-link { color: #111; font-size: .9rem; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; margin-right: 1px; }\n.year-nav-link[aria-current="location"] { font-weight: 700; }
+  .columns { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start; }
+  .column-title { margin: 0 0 10px; font-size: 1.05rem; font-weight:700; }
+  .month-grid { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:10px; }
+  .month-card { min-width:0; border:1px solid #777; padding:8px; background:#fff; }
+  .month-name { margin:0 0 8px; text-align:center; font-size:.94rem; font-weight:700; }
+  .days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
+  .weekday { text-align:center; font-size:.68rem; color:#555; padding:2px 0 4px; }
+  .day, .empty { min-width:0; aspect-ratio:1 / 1; }
+  .day { display:flex; align-items:center; justify-content:center; border:1px solid transparent; border-radius:0; padding:0; background:#fff; color:#111; font:inherit; font-size:.78rem; cursor:pointer; }
+  .day:hover { border-color:#111; outline:1px solid #111; }
+  .day:focus-visible { outline:2px solid #111; outline-offset:1px; }
+  .day.selected { color:#fff; background:#111; border-color:#111; }
+  .day.matched { color:#fff; background:#111; border-color:#111; }
+  .empty { pointer-events:none; }
+  .note { margin:10px 0 0; color:#444; font-size:.82rem; }
+  .year-section.is-selected .year-title::after { content:"  • date sélectionnée"; font-size:.78rem; font-weight:400; color:#444; }
+  @media (max-width: 900px) {
+    body { padding:14px; }
+    .columns { grid-template-columns:1fr; }
+    .month-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @media (max-width: 560px) {
+    .month-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .month-card { padding:6px; }
+    .day { font-size:.72rem; }
+    h1 { font-size:1.35rem; }
+  }
+  @media print {
+    body { padding:0; }
+    .year-section { break-inside:avoid; margin-bottom:18px; }
+    .day { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Calendrier républicain et grégorien</h1>
+  <p class="intro">Correspondance des dates des années républicaines I à XIV. Cliquez sur un jour dans l’une ou l’autre colonne pour mettre en évidence la date équivalente.</p>
+  <p class="legend"><span class="legend-swatch"></span> Date sélectionnée et sa correspondance</p>
+</header>
+<main id="years" aria-live="polite"></main>
+<script>
+(() => {
+  "use strict";
+
+  const republicanMonths = [
+    "Vendémiaire", "Brumaire", "Frimaire", "Nivôse",
+    "Pluviôse", "Ventôse", "Germinal", "Floréal",
+    "Prairial", "Messidor", "Thermidor", "Fructidor",
+    "Jours complémentaires"
+  ];
+  const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
+
+  // Débuts historiques des années républicaines, en temps universel civil.
+  // L'année XIV est limitée à la fin de l'usage officiel du calendrier (10 nivôse).
+  const yearStarts = [
+    ["I",   "1792-09-22"],
+    ["II",  "1793-09-22"],
+    ["III", "1794-09-22"],
+    ["IV",  "1795-09-23"],
+    ["V",   "1796-09-22"],
+    ["VI",  "1797-09-22"],
+    ["VII", "1798-09-22"],
+    ["VIII","1799-09-23"],
+    ["IX",  "1800-09-23"],
+    ["X",   "1801-09-23"],
+    ["XI",  "1802-09-23"],
+    ["XII", "1803-09-24"],
+    ["XIII","1804-09-23"],
+    ["XIV", "1805-09-23"]
+  ];
+
+  const yearToRepublicain = [
+    ["1792", "I"],
+    ["1793", "I"],
+    ["1794", "II"],
+    ["1795", "III"],
+    ["1796", "IV"],
+    ["1797", "V"],
+    ["1798", "VI"],
+    ["1799", "VII"],
+    ["1800", "VIII"],
+    ["1801", "IX"],
+    ["1802", "X"],
+    ["1803", "XI"],
+    ["1804", "XII"],
+    ["1805", "XIII"]
+  ]
+
+  const utc = iso => {
+    const [y,m,d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+  };
+  const isoDate = date => date.toISOString().slice(0,10);
+  const addDays = (date, n) => new Date(date.getTime() + n * 86400000);
+  const dateLabel = date => new Intl.DateTimeFormat("fr-FR", {
+    weekday:"long", day:"numeric", month:"long", year:"numeric", timeZone:"UTC"
+  }).format(date);
+  const monthLabel = date => new Intl.DateTimeFormat("fr-FR", {
+    month:"long", year:"numeric", timeZone:"UTC"
+  }).format(date);
+
+  const years = yearStarts.map((entry, index) => {
+    const start = utc(entry[1]);
+    const endExclusive = index < yearStarts.length - 1
+      ? utc(yearStarts[index + 1][1])
+      : utc("1806-01-01");
+    const days = Math.round((endExclusive - start) / 86400000);
+    return { roman:entry[0], start, endExclusive, days };
+  });
+
+  const allDates = new Map();
+  years.forEach((year, yearIndex) => {
+    for (let offset = 0; offset < year.days; offset++) {
+      const greg = addDays(year.start, offset);
+      let republicanMonth, republicanDay;
+      if (offset < 360) {
+        republicanMonth = Math.floor(offset / 30);
+        republicanDay = (offset % 30) + 1;
+      } else {
+        republicanMonth = 12;
+        republicanDay = offset - 359;
+      }
+      allDates.set(isoDate(greg), {
+        greg, yearIndex, roman:year.roman, republicanMonth, republicanDay
+      });
+    }
+  });
+
+  const yearsRoot = document.getElementById("years");
+  let selectedISO = null;
+
+  function makeDayButton(label, iso, title, side) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "day";
+    button.textContent = label;
+    button.dataset.iso = iso;
+    button.dataset.side = side;
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    button.addEventListener("click", () => selectDate(iso));
+    return button;
+  }
+
+  function buildMonthCard(name, dates, side, yearIndex) {
+    const card = document.createElement("section");
+    card.className = "month-card";
+    const heading = document.createElement("h3");
+    heading.className = "month-name";
+    heading.textContent = name;
+    card.appendChild(heading);
+
+    const grid = document.createElement("div");
+    grid.className = "days";
+
+
+    dates.forEach(item => {
+      const label = side === "republican"
+        ? String(item.republicanDay)
+        : String(item.greg.getUTCDate());
+      const title = side === "republican"
+        ? `${item.republicanDay} ${republicanMonths[item.republicanMonth]}, an ${item.roman} — ${dateLabel(item.greg)}`
+        : `${dateLabel(item.greg)} — ${item.republicanDay} ${republicanMonths[item.republicanMonth]}, an ${item.roman}`;
+      grid.appendChild(makeDayButton(label, isoDate(item.greg), title, side));
+    });
+
+    card.appendChild(grid);
+    return card;
+  }
+
+  years.forEach((year, yearIndex) => {
+    const section = document.createElement("section");
+    section.className = "year-section";
+    section.dataset.yearIndex = yearIndex;
+
+    section.id = `year-${year.roman}`;
+    const title = document.createElement("h2");
+    title.className = "year-title";
+    const currentLabel = document.createElement("span");
+    currentLabel.textContent = `An ${year.roman} — `;
+    title.appendChild(currentLabel);
+
+    // Titre
+
+    years.forEach((targetYear, targetIndex) => {
+      const link = document.createElement("a");
+      link.href = `#year-${targetYear.roman}`;
+      link.textContent = `${targetYear.roman}`;
+      link.className = "year-nav-link";
+      if (targetIndex === yearIndex) link.setAttribute("aria-current", "location");
+      title.appendChild(link);
+      if (targetIndex < years.length - 1) title.appendChild(document.createTextNode(", "));
+    });
+
+    yearToRepublicain.forEach((year, targetIndex) => {
+      const link = document.createElement("a");
+      link.href = `#year-${year[1]}`;
+      link.textContent = `${year[0]}`;
+      link.className = "year-nav-link";
+      if (targetIndex <= yearToRepublicain.length - 1) title.appendChild(document.createTextNode(", "));
+      title.appendChild(link);
+    });
+
+    section.appendChild(title);
+
+    const columns = document.createElement("div");
+    columns.className = "columns";
+
+    const republicanColumn = document.createElement("div");
+    const republicanGrid = document.createElement("div");
+    republicanGrid.className = "month-grid";
+
+    const yearDates = [];
+    for (let offset = 0; offset < year.days; offset++) {
+      const greg = addDays(year.start, offset);
+      yearDates.push(allDates.get(isoDate(greg)));
+    }
+
+    for (let month = 0; month < 13; month++) {
+      const dates = yearDates.filter(item => item.republicanMonth === month);
+      if (dates.length) {
+        republicanGrid.appendChild(buildMonthCard(`${republicanMonths[month]} ${year.roman}`, dates, "republican", yearIndex));
+      }
+    }
+    republicanColumn.appendChild(republicanGrid);
+
+    const gregorianColumn = document.createElement("div");
+    const gregorianGrid = document.createElement("div");
+    gregorianGrid.className = "month-grid";
+
+    const byMonth = new Map();
+    yearDates.forEach(item => {
+      const key = `${item.greg.getUTCFullYear()}-${String(item.greg.getUTCMonth()+1).padStart(2,"0")}`;
+      if (!byMonth.has(key)) byMonth.set(key, []);
+      byMonth.get(key).push(item);
+    });
+    byMonth.forEach((dates) => {
+      gregorianGrid.appendChild(buildMonthCard(monthLabel(dates[0].greg), dates, "gregorian", yearIndex));
+    });
+    gregorianColumn.appendChild(gregorianGrid);
+
+    columns.append(republicanColumn, gregorianColumn);
+    section.appendChild(columns);
+    yearsRoot.appendChild(section);
+  });
+
+  function selectDate(iso) {
+    selectedISO = iso;
+    document.querySelectorAll(".day.selected, .day.matched").forEach(button => {
+      button.classList.remove("selected", "matched");
+      button.removeAttribute("aria-pressed");
+    });
+    document.querySelectorAll(`.day[data-iso="${iso}"]`).forEach(button => {
+      button.classList.add("selected");
+      button.setAttribute("aria-pressed", "true");
+    });
+
+    document.querySelectorAll(".year-section").forEach(section => {
+      section.classList.toggle("is-selected",
+        Number(section.dataset.yearIndex) === allDates.get(iso).yearIndex);
+    });
+  }
+
+  // Sélection initiale : premier jour du calendrier, sans popup.
+  selectDate("1792-09-22");
+})();
+</script>
+</body>
+</html>
